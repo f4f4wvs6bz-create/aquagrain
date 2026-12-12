@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AquaGrain</title>
+<style>
+:root{--bg:#121416;--pn:#212529;--pn2:#2a2f34;--ln:#3a4047;--tx:#cdd3d8;--dim:#79828a;--cy:#39c6d6;--or:#f0a14a}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:11px/1.25 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+#plug{width:100%;min-height:100vh;background:var(--pn);overflow:hidden}
+html,body{overflow:hidden}
+header{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#1a1d20;border-bottom:1px solid #000;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--or);box-shadow:0 0 6px var(--or)}
+.name{font-weight:700;letter-spacing:.06em;font-size:12px}
+.sp{flex:1}
+button{background:var(--pn2);color:var(--tx);border:1px solid var(--ln);border-radius:3px;font:inherit;padding:4px 8px;cursor:pointer}
+button:active{filter:brightness(1.3)}
+button.on{background:var(--cy);color:#0a1517;border-color:var(--cy)}
+.seg{display:flex}
+.seg button{border-radius:0;margin-left:-1px}
+.seg button:first-child{border-radius:3px 0 0 3px;margin-left:0}
+.seg button:last-child{border-radius:0 3px 3px 0}
+#disp{display:flex;border-bottom:1px solid #000}
+#side{width:46px;display:flex;flex-direction:column;gap:6px;padding:8px 6px;background:#1a1d20;border-right:1px solid #000}
+#side button{padding:5px 0;font-size:9px}
+#view{flex:1;position:relative;height:232px;background:#16181b;min-width:0}
+#wave{width:100%;height:100%;display:block;touch-action:none}
+#envv{position:absolute;inset:0;display:none;padding:10px 14px;gap:18px;align-items:center;background:#16181b;overflow:auto}
+#envv.show{display:flex}
+#envsvg{width:220px;height:120px;flex:none}
+.box{display:flex;flex-direction:column;gap:6px}
+.ttl{color:var(--dim);font-size:10px;letter-spacing:.08em}
+#info{display:flex;align-items:center;gap:10px;padding:5px 10px;border-bottom:1px solid #000;min-height:58px;background:#1c1f23;flex-wrap:wrap}
+.tag{font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:2px}
+.tag.m{background:var(--or);color:#1a1206}
+.tag.z{background:var(--cy);color:#0a1517}
+.fn{color:var(--dim);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+select{background:var(--pn2);color:var(--tx);border:1px solid var(--ln);border-radius:3px;font:inherit;padding:3px 4px;max-width:170px}
+#busy{color:var(--cy);display:none}
+#knobs{display:flex;flex-wrap:wrap;padding:8px 4px 6px;row-gap:8px}
+.grp{display:flex;padding:0 6px;border-right:1px solid var(--ln)}
+.grp:last-child{border-right:none}
+.k{width:60px;display:flex;flex-direction:column;align-items:center;gap:1px;touch-action:none;cursor:ns-resize}
+.k .l{font-size:10px;white-space:nowrap}
+.k .v{color:var(--dim);font-size:10px;white-space:nowrap}
+.k svg{width:38px;height:38px}
+.k.sm{width:54px}
+.k.sm svg{width:30px;height:30px}
+.vb{display:flex;flex-direction:column;gap:4px;justify-content:center;padding:0 4px;min-width:90px}
+.vb .row{display:flex;justify-content:space-between;color:var(--dim)}
+#kb{position:relative;height:66px;margin:4px 10px 10px;touch-action:none}
+.wk{position:absolute;top:0;bottom:0;background:#d9dde0;border:1px solid #000;border-radius:0 0 3px 3px}
+.wk.dn{background:var(--cy)}
+.bk{position:absolute;top:0;height:60%;background:#0d0f11;border:1px solid #000;border-radius:0 0 2px 2px;z-index:2}
+.bk.dn{background:var(--cy)}
+#msg{position:absolute;right:10px;bottom:8px;color:var(--or);font-size:10px;pointer-events:none}
+.wk span{position:absolute;bottom:3px;left:3px;font-size:9px;color:#555}
+@media (max-width:640px){#view{height:150px}#side{width:40px}.k{width:56px}.grp{border-right:none;padding:0 2px}}
+</style>
+</head>
+<body>
+<div id="plug">
+  <header>
+    <div class="dot"></div><div class="name">AQUAGRAIN</div>
+    <div class="seg" id="mode"><button data-m="0" class="on">CLASSIC</button><button data-m="1">LOOP</button><button data-m="2">CLOUD</button></div>
+    <div class="sp"></div>
+    <button id="rand">RANDOM</button>
+  </header>
+  <div id="disp">
+    <div id="side">
+      <button id="tWave" class="on">WAVE</button>
+      <button id="tEnv">ENV</button>
+      <button id="ldMain">LOAD</button>
+    </div>
+    <div id="view">
+      <canvas id="wave"></canvas><div id="msg"></div>
+      <div id="envv">
+        <div class="box"><div class="ttl">AMP ENV</div><svg id="envsvg" viewBox="0 0 220 120"></svg></div>
+        <div class="box"><div class="grp" id="gEnv" style="border:none"></div></div>
+        <div class="box"><div class="ttl">FILTER</div>
+          <div class="seg" id="ftype"><button data-t="lowpass" class="on">LP</button><button data-t="bandpass">BP</button><button data-t="highpass">HP</button></div>
+          <div class="grp" id="gFilt" style="border:none;padding:0"></div></div>
+      </div>
+    </div>
+  </div>
+  <div id="info"></div>
+  <div id="knobs">
+    <div class="grp" id="g1"></div>
+    <div class="grp" id="g2"></div>
+    <div class="grp" id="g3"></div>
+    <div class="grp" id="g4"></div>
+    <div class="vb">
+      <div class="row"><span>VOICES</span><span id="vcount">0 / 8</span></div>
+      <button id="mono">MONO</button>
+      <button id="hold">HOLD</button>
+    </div>
+  </div>
+  <div id="kb"></div>
+</div>
+<script>
+'use strict';
+/* ---------- bridge to the plugin ---------- */
+const BE=window.__JUCE__&&window.__JUCE__.backend;
+function send(o){if(BE)BE.emitEvent('ui',o)}
+function on(id,fn){if(BE)BE.addEventListener(id,fn)}
+
+/* ---------- state ---------- */
+const P={space:.3,position:.18,scan:.3,size:.25,shape:.85,variation:.12,density:6,transpose:0,spread:0,width:.5,
+  lfoRate:.5,lfoAmt:0,cutoff:16000,volume:-3,attack:.01,decay:.6,sustain:.8,release:.8,res:1,ftype:0,mode:0,mono:0,hold:0};
+let M={sources:[],main:-1,mainName:'',dur:0,peaks:[],zones:[]};
+let zones=[];let sel=-1;let pendingSel=null;
+const ZMIN=0.005;
+function applyFX(){}
+const g=id=>document.getElementById(id);
+
+function zoneAt(u){return zones.find(z=>u>=z.a&&u<z.b)}
+function srcName(z){return z.src<0?(M.mainName||'MAIN'):(M.sources[z.src]||'?')}
+
+/* ---------- knobs ---------- */
+const TAU=Math.PI*2;
+function arc(r,a0,a1){const p=a=>[20+r*Math.cos(a),20+r*Math.sin(a)];const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0}A${r} ${r} 0 ${a1-a0>Math.PI?1:0} 1 ${x1} ${y1}`}
+const knobs={};
+function knob(parent,d){const el=document.createElement('div');el.className='k'+(d.sm?' sm':'');
+  el.innerHTML=`<div class="l">${d.label}</div><svg viewBox="0 0 40 40"><path d="${arc(15,.75*Math.PI,2.25*Math.PI)}" stroke="#0c0e10" stroke-width="5" fill="none" stroke-linecap="round"/><path class="a" stroke="${d.col||'var(--cy)'}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="20" cy="20" r="10" fill="#16191c"/><line class="n" x1="20" y1="20" x2="20" y2="11" stroke="#e8ecef" stroke-width="2" stroke-linecap="round"/></svg><div class="v"></div>`;
+  parent.appendChild(el);
+  const toN=v=>d.log?Math.log(v/d.min)/Math.log(d.max/d.min):(v-d.min)/(d.max-d.min),fromN=n=>{n=Math.min(1,Math.max(0,n));let v=d.log?d.min*Math.pow(d.max/d.min,n):d.min+n*(d.max-d.min);if(d.step)v=Math.round(v/d.step)*d.step;return v};
+  const get=()=>d.get?d.get():P[d.id],set=v=>{d.set?d.set(v):(P[d.id]=v,send({t:'param',id:d.id,v}));draw();d.on&&d.on()};
+  function draw(){const n=toN(get()),A0=.75*Math.PI,A=A0+n*1.5*Math.PI,c0=d.bip?toN(0):0,C=A0+c0*1.5*Math.PI;
+    const a=el.querySelector('.a');if(Math.abs(A-C)<.01)a.setAttribute('d','');else a.setAttribute('d',arc(15,Math.min(A,C),Math.max(A,C)));
+    el.querySelector('.n').setAttribute('transform',`rotate(${(A-1.5*Math.PI)*180/Math.PI} 20 20)`);el.querySelector('.v').textContent=d.fmt(get())}
+  let y0,n0;el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);y0=e.clientY;n0=toN(get());if(d.id)send({t:'gesture',id:d.id,on:true});e.preventDefault()});
+  el.addEventListener('pointermove',e=>{if(y0==null)return;set(fromN(n0+(y0-e.clientY)/(e.shiftKey?600:160)))});
+  const end=()=>{if(y0!=null&&d.id)send({t:'gesture',id:d.id,on:false});y0=null};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('dblclick',()=>{if(d.id)send({t:'gesture',id:d.id,on:true});set(d.def);if(d.id)send({t:'gesture',id:d.id,on:false})});draw();d.draw=draw;if(d.id)knobs[d.id]=d;return d}
+const pct=v=>Math.round(v*100)+' %',st=v=>(v>0?'+':'')+v.toFixed(v%1?2:0)+' st';
+
+const KDEF=[
+ ['g1',{id:'position',label:'Position',min:0,max:1,def:.18,fmt:v=>(v*100).toFixed(1)+' %'}],
+ ['g1',{id:'scan',label:'Scan',min:0,max:2,def:.3,fmt:v=>v.toFixed(2)+' x'}],
+ ['g1',{id:'size',label:'Size',min:.01,max:1,log:1,def:.25,fmt:v=>Math.round(v*1000)+' ms'}],
+ ['g1',{id:'shape',label:'Shape',min:0,max:1,def:.85,fmt:v=>Math.round(v*100)}],
+ ['g2',{id:'variation',label:'Variation',min:0,max:1,def:.12,fmt:pct}],
+ ['g2',{id:'density',label:'Density',min:1,max:12,def:6,fmt:v=>v.toFixed(1)+' x'}],
+ ['g3',{id:'transpose',label:'Transpose',min:-24,max:24,step:1,bip:1,def:0,fmt:st}],
+ ['g3',{id:'spread',label:'Spread',min:0,max:12,def:0,fmt:v=>v.toFixed(2)+' st'}],
+ ['g3',{id:'width',label:'Width',min:0,max:1,def:.5,fmt:pct}],
+ ['g4',{id:'lfoRate',label:'LFO Rate',min:.05,max:10,log:1,def:.5,fmt:v=>v.toFixed(2)+' Hz'}],
+ ['g4',{id:'lfoAmt',label:'LFO Amt',min:0,max:1,def:0,fmt:pct}],
+ ['g4',{id:'cutoff',label:'Filter',min:40,max:20000,log:1,def:16000,on:applyFX,fmt:v=>v>=1000?(v/1000).toFixed(1)+' kHz':Math.round(v)+' Hz'}],
+ ['g4',{id:'space',label:'Space',min:0,max:1,def:.3,on:applyFX,fmt:pct}],
+ ['g4',{id:'volume',label:'Volume',min:-48,max:6,def:-3,on:applyFX,col:'var(--or)',fmt:v=>v.toFixed(1)+' dB'}],
+ ['gEnv',{id:'attack',label:'Attack',min:.001,max:5,log:1,def:.01,on:drawEnv,fmt:v=>v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s'}],
+ ['gEnv',{id:'decay',label:'Decay',min:.01,max:5,log:1,def:.6,on:drawEnv,fmt:v=>v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s'}],
+ ['gEnv',{id:'sustain',label:'Sustain',min:0,max:1,def:.8,on:drawEnv,fmt:pct}],
+ ['gEnv',{id:'release',label:'Release',min:.01,max:8,log:1,def:.8,on:drawEnv,fmt:v=>v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s'}],
+ ['gFilt',{id:'res',label:'Res',min:.3,max:12,log:1,def:1,on:applyFX,fmt:v=>v.toFixed(2)}],
+];
+KDEF.forEach(([p,d])=>knob(g(p),d));
+function drawEnv(){const a=P.attack,d=P.decay,s=P.sustain,r=P.release,T=a+d+1+r,X=t=>8+t/T*204,Y=v=>112-v*100;
+  g('envsvg').innerHTML=`<rect x="0" y="0" width="220" height="120" fill="#121416" rx="3"/><path d="M${X(0)} ${Y(0)}L${X(a)} ${Y(1)}L${X(a+d)} ${Y(s)}L${X(a+d+1)} ${Y(s)}L${X(T)} ${Y(0)}" stroke="var(--or)" stroke-width="2" fill="none"/>`+
+  [[0,0],[a,1],[a+d,s],[a+d+1,s],[T,0]].map(([t,v])=>`<rect x="${X(t)-3}" y="${Y(v)-3}" width="6" height="6" fill="var(--or)"/>`).join('')}
+drawEnv();
+
+
+/* ---------- info bar ---------- */
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function renderInfo(){const el=g('info');el.innerHTML='';
+  const z=zones.find(z=>z.id===sel);
+  if(!z){sel=-1;
+    el.innerHTML=M.main<0?`<span class="tag m">MAIN</span><span class="fn">DROP AUDIO</span><span style="flex:1"></span><button id="ldM2">LOAD</button>`:
+      `<span class="tag m">MAIN</span><span class="fn">${esc(M.mainName)}</span><span style="color:var(--dim)">${M.dur.toFixed(1)} s</span><span style="color:var(--dim)">ZONES ${zones.length}</span><span style="flex:1"></span><button id="ldM2">LOAD</button>`;
+    g('ldM2').onclick=()=>send({t:'pick',target:-1});return}
+  const n=zones.indexOf(z)+1;
+  el.innerHTML=`<span class="tag z">ZONE ${n}</span><select id="zsrc"><option value="-1" ${z.src<0?'selected':''}>MAIN</option>${M.sources.map((s,i)=>i===M.main?'':`<option value="${i}" ${i===z.src?'selected':''}>${esc(s)}</option>`).join('')}</select><button id="zld">LOAD</button><div class="grp" id="gz" style="border:none;padding:0"></div><span id="busy" style="display:${z.busy?'inline':'none'}">RENDER…</span><span style="flex:1"></span><button id="zdel">DELETE</button>`;
+  g('zsrc').onchange=e=>send({t:'zoneSet',id:z.id,src:+e.target.value});
+  g('zld').onclick=()=>send({t:'pick',target:z.id});
+  g('zdel').onclick=()=>{send({t:'zoneDel',id:z.id});sel=-1};
+  let pt=null;const later=(k,v)=>{clearTimeout(pt);pt=setTimeout(()=>send({t:'zoneSet',id:z.id,[k]:v}),180)};
+  knob(g('gz'),{sm:1,label:'Pitch',min:-24,max:24,step:1,bip:1,def:0,get:()=>z.pitch,set:v=>{if(v!==z.pitch){z.pitch=v;later('pitch',v)}},fmt:st});
+  knob(g('gz'),{sm:1,label:'Formant',min:0,max:1,def:1,get:()=>z.formant,set:v=>{z.formant=v;later('formant',v)},fmt:pct,col:'var(--or)'});}
+let infoKey='';
+function refreshInfo(){const z=zones.find(z=>z.id===sel);const k=JSON.stringify([sel,M.main,M.mainName,M.sources.length,zones.length,z&&[z.src,z.busy,z.pitch,z.formant]]);if(k!==infoKey){infoKey=k;renderInfo()}}
+
+/* ---------- files dropped on the page ---------- */
+let upN=0;
+async function upload(f,target){const key='u'+(++upN)+'_'+Date.now();msg('LOADING…');
+  try{const buf=new Uint8Array(await f.arrayBuffer());send({t:'fileBegin',key,name:f.name,target});
+    const CH=3*262144;for(let i=0;i<buf.length;i+=CH){const part=buf.subarray(i,Math.min(buf.length,i+CH));let s='';
+      for(let j=0;j<part.length;j+=8192)s+=String.fromCharCode.apply(null,part.subarray(j,j+8192));
+      send({t:'fileChunk',key,data:btoa(s)});await new Promise(r=>setTimeout(r,0))}
+    send({t:'fileEnd',key});msg('')}catch(e){msg('CAN’T READ FILE')}}
+let msgT=null;function msg(s){g('msg').textContent=s;clearTimeout(msgT);if(s&&s!=='LOADING…')msgT=setTimeout(()=>g('msg').textContent='',3000)}
+g('ldMain').onclick=()=>send({t:'pick',target:-1});
+
+/* ---------- waveform view ---------- */
+const cv=g('wave'),cx=cv.getContext('2d');let W=0,Hh=0,dpr=1,peaks=null;
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);const r=cv.getBoundingClientRect();W=Math.max(10,Math.round(r.width*dpr));Hh=Math.max(10,Math.round(r.height*dpr));cv.width=W;cv.height=Hh;buildPeaks()}
+function buildPeaks(){if(!W)return;const mn=new Float32Array(W),mx=new Float32Array(W),zz=new Uint8Array(W);const mp=M.peaks||[],nm=mp.length/2;
+  for(let x=0;x<W;x++){const u=(x+.5)/W,z=zoneAt(u);let arr=mp,n=nm,i;
+    if(z&&z.peaks&&z.peaks.length){arr=z.peaks;n=arr.length/2;i=Math.floor((u-z.a)/(z.b-z.a)*n);zz[x]=1}else{i=Math.floor(u*n);if(z)zz[x]=1}
+    if(n>0){i=Math.max(0,Math.min(n-1,i));mn[x]=arr[2*i];mx[x]=arr[2*i+1]}}
+  peaks={mn,mx,zz}}
+let drag=null;
+function uOf(e){const r=cv.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))}
+cv.addEventListener('pointerdown',e=>{if(M.main<0){send({t:'pick',target:-1});return}cv.setPointerCapture(e.pointerId);const u=uOf(e),r=cv.getBoundingClientRect(),tol=8/r.width;
+  for(const z of zones){if(Math.abs(u-z.a)<tol){drag={t:'edge',z,s:'a'};sel=z.id;refreshInfo();return}if(Math.abs(u-z.b)<tol){drag={t:'edge',z,s:'b'};sel=z.id;refreshInfo();return}}
+  drag={t:'new',a:u,b:u,x0:e.clientX,hit:zoneAt(u)}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const u=uOf(e);
+  if(drag.t==='edge'){const z=drag.z,i=zones.indexOf(z),lo=i>0?zones[i-1].b:0,hi=i<zones.length-1?zones[i+1].a:1;
+    if(drag.s==='a')z.a=Math.min(z.b-ZMIN,Math.max(lo,u));else z.b=Math.max(z.a+ZMIN,Math.min(hi,u));buildPeaks()}
+  else drag.b=u});
+cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
+  if(d.t==='edge'){send({t:'zoneMove',id:d.z.id,a:d.z.a,b:d.z.b});return}
+  if(Math.abs(e.clientX-d.x0)<6){if(d.hit){sel=d.hit.id}else{sel=-1;setP('position',uOf(e));knobs.position.draw()}refreshInfo();return}
+  const a=Math.min(d.a,d.b),b=Math.max(d.a,d.b);if(b-a<ZMIN)return;
+  pendingSel=(a+b)/2;send({t:'zoneNew',a,b})});
+['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;
+  let target=-1;if(e.target===cv&&M.main>=0){const z=zoneAt(uOf(e));if(z){target=z.id;sel=z.id}}upload(f,target)});
+
+let viz={now:0,at:0,pos:[],grains:[]};
+function frame(){requestAnimationFrame(frame);if(!peaks||!W)return;const c=cx,mid=Hh/2,amp=Hh*.42;
+  c.fillStyle='#16181b';c.fillRect(0,0,W,Hh);
+  c.strokeStyle='#1f2327';c.lineWidth=1;for(let i=1;i<16;i++){const x=Math.round(i/16*W)+.5;c.beginPath();c.moveTo(x,0);c.lineTo(x,Hh);c.stroke()}
+  if(M.main<0){c.fillStyle='#79828a';c.font=`${12*dpr}px system-ui,sans-serif`;c.textAlign='center';c.fillText('DROP AUDIO',W/2,Hh/2);c.textAlign='left';return}
+  for(const z of zones){const x0=z.a*W,x1=z.b*W;c.fillStyle=z.id===sel?'rgba(57,198,214,.16)':'rgba(57,198,214,.07)';c.fillRect(x0,0,x1-x0,Hh)}
+  for(let x=0;x<W;x++){c.fillStyle=peaks.zz[x]?'#39c6d6':'#f0a14a';const y0=mid-peaks.mx[x]*amp,y1=mid-peaks.mn[x]*amp;c.fillRect(x,y0,1,Math.max(1,y1-y0))}
+  c.font=`${10*dpr}px system-ui,sans-serif`;
+  zones.forEach((z,i)=>{const x0=z.a*W,x1=z.b*W;c.fillStyle=z.id===sel?'#39c6d6':'rgba(57,198,214,.55)';c.fillRect(x0,0,2*dpr,Hh);c.fillRect(x1-2*dpr,0,2*dpr,Hh);
+    const lab=`${i+1} ${srcName(z).replace(/\.[^.]+$/,'')}${z.pitch?(' '+(z.pitch>0?'+':'')+z.pitch):''}${z.busy?' …':''}`;
+    c.save();c.beginPath();c.rect(x0,0,x1-x0,Hh);c.clip();c.fillStyle='#0c1012';const tw=c.measureText(lab).width+8*dpr;c.fillRect(x0+3*dpr,4*dpr,tw,14*dpr);c.fillStyle='#39c6d6';c.fillText(lab,x0+7*dpr,15*dpr);c.restore()});
+  if(drag&&drag.t==='new'){const a=Math.min(drag.a,drag.b)*W,b=Math.max(drag.a,drag.b)*W;c.fillStyle='rgba(57,198,214,.2)';c.fillRect(a,0,b-a,Hh)}
+  const px=P.position*W;c.fillStyle='#f0a14a';c.fillRect(px-dpr,0,2*dpr,Hh);c.beginPath();c.moveTo(px-5*dpr,0);c.lineTo(px+5*dpr,0);c.lineTo(px,7*dpr);c.fill();
+  for(const u of viz.pos){c.fillStyle='rgba(255,255,255,.5)';c.fillRect(u*W,0,dpr,Hh)}
+  const now=viz.now+(performance.now()-viz.at)/1000;
+  for(const gr of viz.grains){const t=now-gr.when;if(t<0||t>gr.len)continue;const a=Math.sin(Math.PI*t/gr.len);
+    const x=(gr.u+t*gr.drift)*W,y=gr.y*Hh;c.fillStyle=gr.z?`rgba(255,255,255,${a})`:`rgba(57,198,214,${a})`;c.beginPath();c.arc(x,y,(2.5+2*a)*dpr,0,TAU);c.fill()}}
+
+/* ---------- tabs, mode, buttons ---------- */
+function setP(id,v){P[id]=v;send({t:'gesture',id,on:true});send({t:'param',id,v});send({t:'gesture',id,on:false})}
+g('tWave').onclick=()=>{g('envv').classList.remove('show');g('tWave').classList.add('on');g('tEnv').classList.remove('on')};
+g('tEnv').onclick=()=>{g('envv').classList.add('show');g('tEnv').classList.add('on');g('tWave').classList.remove('on')};
+const FT=['lowpass','bandpass','highpass'];
+function syncButtons(){document.querySelectorAll('#mode button').forEach(x=>x.classList.toggle('on',+x.dataset.m===Math.round(P.mode)));
+  document.querySelectorAll('#ftype button').forEach(x=>x.classList.toggle('on',x.dataset.t===FT[Math.round(P.ftype)]));
+  g('mono').classList.toggle('on',P.mono>.5);g('hold').classList.toggle('on',P.hold>.5)}
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{setP('mode',+b.dataset.m);syncButtons()});
+document.querySelectorAll('#ftype button').forEach(b=>b.onclick=()=>{setP('ftype',FT.indexOf(b.dataset.t));syncButtons()});
+g('mono').onclick=()=>{setP('mono',P.mono>.5?0:1);syncButtons()};
+g('hold').onclick=()=>{setP('hold',P.hold>.5?0:1);syncButtons()};
+g('rand').onclick=()=>{const r=Math.random;const R={position:r()*.9,scan:r()*.8,size:.02*Math.pow(30,r()),shape:r(),variation:r()*.6,density:1+r()*6,spread:r()<.5?0:r()*7,width:r(),lfoRate:.05*Math.pow(100,r()),lfoAmt:r()<.5?0:r()*.6};
+  for(const k in R)setP(k,R[k]);Object.values(knobs).forEach(d=>d.draw())};
+
+/* ---------- keyboard ---------- */
+const kb=g('kb'),down=new Set(),keyEls={};const LO=60,HI=83,BL=[1,3,6,8,10];
+(function(){const whites=[];for(let n=LO;n<=HI;n++)if(!BL.includes(n%12))whites.push(n);const ww=100/whites.length;
+  whites.forEach((n,i)=>{const e=document.createElement('div');e.className='wk';e.style.left=i*ww+'%';e.style.width=ww+'%';if(n%12===0)e.innerHTML=`<span>C${n/12-2}</span>`;kb.appendChild(e);keyEls[n]=e});
+  for(let n=LO;n<=HI;n++)if(BL.includes(n%12)){const i=whites.indexOf(n-1)+1;const e=document.createElement('div');e.className='bk';e.style.left=(i*ww-ww*.3)+'%';e.style.width=ww*.6+'%';kb.appendChild(e);keyEls[n]=e}
+  Object.entries(keyEls).forEach(([n,e])=>{e.dataset.n=n})})();
+function kOn(n){if(down.has(n))return;down.add(n);keyEls[n]&&keyEls[n].classList.add('dn');send({t:'note',n,on:true})}
+function kOff(n){if(!down.has(n))return;down.delete(n);keyEls[n]&&keyEls[n].classList.remove('dn');send({t:'note',n,on:false})}
+const ptrNote={};
+kb.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-n]');if(!el)return;const n=+el.dataset.n;kb.setPointerCapture(e.pointerId);ptrNote[e.pointerId]=n;kOn(n);e.preventDefault()});
+kb.addEventListener('pointermove',e=>{if(!(e.pointerId in ptrNote))return;const el=document.elementFromPoint(e.clientX,e.clientY),n=el&&el.dataset&&+el.dataset.n;if(n&&n!==ptrNote[e.pointerId]){kOff(ptrNote[e.pointerId]);ptrNote[e.pointerId]=n;kOn(n)}});
+const up=e=>{if(e.pointerId in ptrNote){kOff(ptrNote[e.pointerId]);delete ptrNote[e.pointerId]}};kb.addEventListener('pointerup',up);kb.addEventListener('pointercancel',up);
+
+/* ---------- messages from the plugin ---------- */
+on('model',m=>{M=m;zones=(m.zones||[]).map(z=>({...z}));
+  if(pendingSel!=null){const z=zoneAt(pendingSel);if(z)sel=z.id;pendingSel=null}
+  buildPeaks();refreshInfo()});
+on('params',p=>{for(const k in p){P[k]=p[k];if(knobs[k])knobs[k].draw()}drawEnv();syncButtons()});
+on('viz',v=>{viz.now=v.now;viz.at=performance.now();viz.pos=v.pos||[];
+  for(const a of (v.grains||[]))viz.grains.push({u:a[0],len:a[1],drift:a[2],z:a[3],when:a[4],y:.15+Math.random()*.7});
+  if(viz.grains.length>300)viz.grains.splice(0,viz.grains.length-300);g('vcount').textContent=(v.voices||0)+' / 8'});
+on('error',s=>msg(String(s)));
+
+addEventListener('resize',resize);resize();syncButtons();refreshInfo();requestAnimationFrame(frame);
+send({t:'ready'});
+</script>
+</body>
+</html>

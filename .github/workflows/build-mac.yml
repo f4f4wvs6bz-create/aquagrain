@@ -1,0 +1,55 @@
+name: Build Mac plugin
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Intel + Apple Silicon)
+        run: >
+          cmake -S . -B build -G Xcode
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+          -DAQUAGRAIN_TESTS=ON
+
+      - name: Build AU and VST3
+        run: cmake --build build --config Release --target AquaGrain_AU AquaGrain_VST3 -- -quiet
+
+      - name: Render test (same sound for every block size, save/load, levels)
+        run: |
+          cmake --build build --config Release --target RenderTest -- -quiet
+          mkdir -p renders
+          ./build/Release/RenderTest renders
+
+      - name: Sign (ad-hoc) and check architectures
+        run: |
+          AU="build/AquaGrain_artefacts/Release/AU/AquaGrain.component"
+          VST="build/AquaGrain_artefacts/Release/VST3/AquaGrain.vst3"
+          codesign --force --deep -s - "$AU"
+          codesign --force --deep -s - "$VST"
+          lipo -info "$AU/Contents/MacOS/AquaGrain"
+
+      - name: Validate with auval
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build/AquaGrain_artefacts/Release/AU/AquaGrain.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 3
+          auval -v aumu Aqgr Shsg
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent build/AquaGrain_artefacts/Release/AU/AquaGrain.component dist/AquaGrain-AU.zip
+          ditto -c -k --keepParent build/AquaGrain_artefacts/Release/VST3/AquaGrain.vst3 dist/AquaGrain-VST3.zip
+          (cd renders && zip -q ../dist/AquaGrain-test-renders.zip *.wav)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AquaGrain-mac
+          path: dist/*.zip
